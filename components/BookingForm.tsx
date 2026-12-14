@@ -1,11 +1,11 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { useRouter } from 'next/navigation';
-import { CalendarDays, User, Clock, FileText, ArrowLeft, Loader2, Phone, Building2, Plus, Trash2 } from 'lucide-react';
+import { CalendarDays, User, Clock, FileText, ArrowLeft, Loader2, Phone, Building2, Plus, Trash2, Sparkles, AlertCircle } from 'lucide-react';
 import Link from 'next/link';
 import { useToast, ToastContainer } from '@/components/Toast';
-import { TimePicker } from '@/components/ui/time-picker';
+import { TimePicker, getThaiTimeHint, type BookedRange } from '@/components/ui/time-picker';
 import { ThaiDatePicker } from '@/components/ui/thai-date-picker';
 
 const MEETING_ROOMS = [
@@ -13,6 +13,35 @@ const MEETING_ROOMS = [
   'ห้องประชุมพรหมโลก',
   'ห้องประชุมอ้ายเขียว',
 ];
+
+const QUICK_TIME_PRESETS = [
+  { label: 'ครึ่งเช้า (08:30–12:00)', start: '08:30', end: '12:00' },
+  { label: 'ครึ่งบ่าย (13:00–16:30)', start: '13:00', end: '16:30' },
+  { label: 'เต็มวัน (08:30–16:30)', start: '08:30', end: '16:30' },
+];
+
+interface ExistingBookingItem {
+  id: string;
+  room_name: string;
+  booking_date: string;
+  start_time: string;
+  end_time: string;
+  activity_name: string;
+  status: string;
+}
+
+function formatDurationText(start: string, end: string): string {
+  if (!start || !end || start >= end) return '';
+  const [sh, sm] = start.split(':').map(Number);
+  const [eh, em] = end.split(':').map(Number);
+  const diffMins = eh * 60 + em - (sh * 60 + sm);
+  if (diffMins <= 0) return '';
+  const hours = Math.floor(diffMins / 60);
+  const mins = diffMins % 60;
+  if (hours > 0 && mins > 0) return `${hours} ชม. ${mins} นาที`;
+  if (hours > 0) return `${hours} ชั่วโมง`;
+  return `${mins} นาที`;
+}
 
 export default function BookingForm() {
   const router = useRouter();
@@ -30,8 +59,43 @@ export default function BookingForm() {
 
   const [bookingMode, setBookingMode] = useState<'single' | 'multiple'>('single');
   const [multipleDates, setMultipleDates] = useState([{ date: '', start_time: '', end_time: '' }]);
+  const [existingBookings, setExistingBookings] = useState<ExistingBookingItem[]>([]);
   const [loading, setLoading] = useState(false);
   const { toasts, toast, dismissToast } = useToast();
+
+  useEffect(() => {
+    fetch('/api/bookings')
+      .then((res) => (res.ok ? res.json() : null))
+      .then((json) => {
+        if (json?.success && Array.isArray(json.data)) {
+          setExistingBookings(json.data);
+        }
+      })
+      .catch(() => { });
+  }, []);
+
+  const getBookedRangesForDate = useCallback(
+    (roomName: string, dateStr: string): BookedRange[] => {
+      if (!roomName || !dateStr) return [];
+      return existingBookings
+        .filter(
+          (b) =>
+            b.room_name === roomName &&
+            b.booking_date === dateStr &&
+            b.status !== 'ยกเลิก' &&
+            b.status !== 'cancelled'
+        )
+        .map((b) => ({
+          start: b.start_time.substring(0, 5),
+          end: b.end_time.substring(0, 5),
+          activity: b.activity_name,
+        }));
+    },
+    [existingBookings]
+  );
+
+  const isRangeOverlapping = (start: string, end: string, ranges: BookedRange[]) =>
+    ranges.some((b) => start < b.end && end > b.start);
 
   const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>) => {
     const { name, value } = e.target;
@@ -447,100 +511,278 @@ export default function BookingForm() {
                 />
               </div>
 
-              {/* Time Picker Rows (แยกคนละบรรทัด) */}
-              <div className="space-y-4">
-                {/* Start Time */}
-                <div className="space-y-1.5">
-                  <label htmlFor="start_time" className="text-xs sm:text-sm font-bold text-slate-700 dark:text-zinc-300 flex items-center gap-1.5">
-                    <Clock className="h-4 w-4 text-pink-500" />
-                    เวลาเริ่มต้น <span className="text-rose-500">*</span>
-                  </label>
-                  <TimePicker
-                    value={formData.start_time}
-                    onChange={(val) => setFormData((prev) => ({ ...prev, start_time: val }))}
-                  />
-                </div>
+              {/* Time Picker Rows (ตารางปุ่มเวลา + ปุ่มลัดช่วงเวลา) */}
+              {(() => {
+                const dayBookedRanges = getBookedRangesForDate(formData.room_name, formData.booking_date);
+                const durationLabel = formatDurationText(formData.start_time, formData.end_time);
 
-                {/* End Time */}
-                <div className="space-y-1.5">
-                  <label htmlFor="end_time" className="text-xs sm:text-sm font-bold text-slate-700 dark:text-zinc-300 flex items-center gap-1.5">
-                    <Clock className="h-4 w-4 text-pink-500" />
-                    เวลาสิ้นสุด <span className="text-rose-500">*</span>
-                  </label>
-                  <TimePicker
-                    value={formData.end_time}
-                    onChange={(val) => setFormData((prev) => ({ ...prev, end_time: val }))}
-                  />
-                </div>
-              </div>
+                return (
+                  <div className="space-y-4">
+                    {/* แสดงคิวที่มีคนจองแล้วในวันและห้องที่เลือก */}
+                    {dayBookedRanges.length > 0 && (
+                      <div className="rounded-2xl border border-amber-200/80 dark:border-amber-900/50 bg-amber-50/70 dark:bg-amber-950/20 px-4 py-3 text-xs text-amber-800 dark:text-amber-300 space-y-1">
+                        <p className="font-bold flex items-center gap-1.5">
+                          <AlertCircle className="h-4 w-4 shrink-0 text-amber-500" />
+                          คิวที่ถูกจองแล้วในวันที่เลือก ({formData.room_name}):
+                        </p>
+                        <ul className="list-disc list-inside pl-1 space-y-0.5 text-[11px]">
+                          {dayBookedRanges.map((b, i) => (
+                            <li key={i}>
+                              <span className="font-bold">{b.start} – {b.end} น.</span>
+                              {b.activity ? ` (${b.activity})` : ''}
+                            </li>
+                          ))}
+                        </ul>
+                      </div>
+                    )}
+
+                    {/* ปุ่มลัดเลือกช่วงเวลาด่วน 1 คลิก */}
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="text-xs font-semibold text-slate-500 dark:text-zinc-400 flex items-center gap-1 mr-1">
+                        <Sparkles className="h-3.5 w-3.5 text-pink-500" />
+                        เลือกด่วน:
+                      </span>
+                      {QUICK_TIME_PRESETS.map((preset) => {
+                        const conflict = isRangeOverlapping(preset.start, preset.end, dayBookedRanges);
+                        const active =
+                          formData.start_time === preset.start && formData.end_time === preset.end;
+                        return (
+                          <button
+                            key={preset.label}
+                            type="button"
+                            disabled={conflict}
+                            onClick={() =>
+                              setFormData((prev) => ({
+                                ...prev,
+                                start_time: preset.start,
+                                end_time: preset.end,
+                              }))
+                            }
+                            className={`px-3 py-1.5 rounded-xl text-xs font-bold border transition-all ${active
+                              ? 'bg-gradient-to-r from-pink-500 to-rose-600 text-white border-pink-500 shadow-sm cursor-pointer'
+                              : conflict
+                                ? 'bg-slate-100 dark:bg-zinc-900/40 text-slate-400 dark:text-zinc-600 border-slate-200 dark:border-zinc-800 line-through cursor-not-allowed'
+                                : 'bg-white/70 dark:bg-zinc-900/50 text-slate-600 dark:text-zinc-300 border-slate-200 dark:border-zinc-800 hover:border-pink-400 hover:text-pink-600 dark:hover:text-pink-300 cursor-pointer'
+                              }`}
+                          >
+                            {preset.label}
+                          </button>
+                        );
+                      })}
+                    </div>
+
+                    {/* Start Time */}
+                    <div className="space-y-1.5">
+                      <div className="flex items-center justify-between gap-2">
+                        <label htmlFor="start_time" className="text-xs sm:text-sm font-bold text-slate-700 dark:text-zinc-300 flex items-center gap-1.5">
+                          <Clock className="h-4 w-4 text-pink-500" />
+                          เวลาเริ่มต้น <span className="text-rose-500">*</span>
+                        </label>
+                        <span className="text-xs font-semibold text-pink-600 dark:text-pink-400">
+                          {formData.start_time
+                            ? `${formData.start_time} น. (${getThaiTimeHint(formData.start_time)})`
+                            : 'เลื่อนแตะเวลาด้านล่าง'}
+                        </span>
+                      </div>
+                      <TimePicker
+                        mode="start"
+                        bookedRanges={dayBookedRanges}
+                        value={formData.start_time}
+                        onChange={(val) =>
+                          setFormData((prev) => {
+                            const resetEnd =
+                              prev.end_time &&
+                              (val >= prev.end_time ||
+                                isRangeOverlapping(val, prev.end_time, dayBookedRanges));
+                            return {
+                              ...prev,
+                              start_time: val,
+                              end_time: resetEnd ? '' : prev.end_time,
+                            };
+                          })
+                        }
+                      />
+                    </div>
+
+                    {/* End Time */}
+                    <div className="space-y-1.5">
+                      <div className="flex items-center justify-between gap-2">
+                        <label htmlFor="end_time" className="text-xs sm:text-sm font-bold text-slate-700 dark:text-zinc-300 flex items-center gap-1.5">
+                          <Clock className="h-4 w-4 text-pink-500" />
+                          เวลาสิ้นสุด <span className="text-rose-500">*</span>
+                        </label>
+                        <span className="text-xs font-semibold text-pink-600 dark:text-pink-400">
+                          {formData.end_time
+                            ? `${formData.end_time} น. (${getThaiTimeHint(formData.end_time)})`
+                            : 'เลื่อนแตะเวลาด้านล่าง'}
+                        </span>
+                      </div>
+                      <TimePicker
+                        mode="end"
+                        minTime={formData.start_time}
+                        bookedRanges={dayBookedRanges}
+                        value={formData.end_time}
+                        onChange={(val) => setFormData((prev) => ({ ...prev, end_time: val }))}
+                      />
+                    </div>
+
+                    {/* แถบสรุปช่วงเวลาที่เลือกชัดเจน */}
+                    {formData.start_time && formData.end_time && durationLabel && (
+                      <div className="rounded-2xl border border-emerald-200 dark:border-emerald-800/60 bg-emerald-50/80 dark:bg-emerald-950/30 px-4 py-2.5 text-xs sm:text-sm font-bold text-emerald-700 dark:text-emerald-300 flex items-center justify-between gap-2">
+                        <span> ช่วงเวลาที่จอง: {formData.start_time} – {formData.end_time} น.</span>
+                        <span className="px-2.5 py-0.5 rounded-full bg-emerald-500/15 text-[11px]">
+                          รวม {durationLabel}
+                        </span>
+                      </div>
+                    )}
+                  </div>
+                );
+              })()}
             </>
           ) : (
             <div className="space-y-4 p-5 rounded-2xl border border-slate-200 dark:border-zinc-800 bg-slate-50/50 dark:bg-zinc-900/30">
               <label className="text-xs sm:text-sm font-bold text-slate-700 dark:text-zinc-300">
                 รายการวันที่ต้องการจอง <span className="text-rose-500">*</span>
               </label>
-              {multipleDates.map((item, index) => (
-                <div key={index} className="p-4 rounded-xl border border-slate-200 dark:border-zinc-800 bg-white/60 dark:bg-zinc-900/40 space-y-3 relative">
-                  <div className="flex items-center justify-between">
-                    <label className="text-xs font-bold text-slate-700 dark:text-zinc-300">วันที่ {index + 1}</label>
-                    {multipleDates.length > 1 && (
-                      <button
-                        type="button"
-                        onClick={() => {
-                          const newDates = multipleDates.filter((_, i) => i !== index);
+              {multipleDates.map((item, index) => {
+                const itemBookedRanges = getBookedRangesForDate(formData.room_name, item.date);
+                const itemDuration = formatDurationText(item.start_time, item.end_time);
+
+                return (
+                  <div key={index} className="p-4 rounded-xl border border-slate-200 dark:border-zinc-800 bg-white/60 dark:bg-zinc-900/40 space-y-3 relative">
+                    <div className="flex items-center justify-between">
+                      <label className="text-xs font-bold text-slate-700 dark:text-zinc-300">วันที่ {index + 1}</label>
+                      {multipleDates.length > 1 && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const newDates = multipleDates.filter((_, i) => i !== index);
+                            setMultipleDates(newDates);
+                          }}
+                          className="h-8 px-2.5 bg-rose-50 text-rose-600 dark:bg-rose-900/30 dark:text-rose-400 rounded-lg border border-rose-100 dark:border-rose-900/50 hover:bg-rose-100 dark:hover:bg-rose-900/50 transition font-bold text-xs flex items-center gap-1 cursor-pointer"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" /> ลบวันนี้
+                        </button>
+                      )}
+                    </div>
+
+                    {/* วันที่ */}
+                    <ThaiDatePicker
+                      required={bookingMode === 'multiple'}
+                      min={new Date().toLocaleDateString('en-CA')}
+                      value={item.date}
+                      className="px-3 py-2.5 rounded-xl bg-white dark:bg-zinc-900"
+                      onChange={(val) => {
+                        const newDates = [...multipleDates];
+                        newDates[index].date = val;
+                        setMultipleDates(newDates);
+                      }}
+                    />
+
+                    {/* แสดงคิวที่มีคนจองแล้วในวันนี้ */}
+                    {itemBookedRanges.length > 0 && (
+                      <div className="rounded-xl border border-amber-200/80 dark:border-amber-900/50 bg-amber-50/70 dark:bg-amber-950/20 px-3 py-2 text-[11px] text-amber-800 dark:text-amber-300 space-y-0.5">
+                        <p className="font-bold">คิวที่จองแล้วในวันนี้:</p>
+                        {itemBookedRanges.map((b, i) => (
+                          <p key={i}>• {b.start} – {b.end} น. {b.activity ? `(${b.activity})` : ''}</p>
+                        ))}
+                      </div>
+                    )}
+
+                    {/* ปุ่มลัดช่วงเวลา */}
+                    <div className="flex flex-wrap gap-1.5">
+                      {QUICK_TIME_PRESETS.map((preset) => {
+                        const conflict = isRangeOverlapping(preset.start, preset.end, itemBookedRanges);
+                        const active = item.start_time === preset.start && item.end_time === preset.end;
+                        return (
+                          <button
+                            key={preset.label}
+                            type="button"
+                            disabled={conflict}
+                            onClick={() => {
+                              const newDates = [...multipleDates];
+                              newDates[index] = {
+                                ...newDates[index],
+                                start_time: preset.start,
+                                end_time: preset.end,
+                              };
+                              setMultipleDates(newDates);
+                            }}
+                            className={`px-3 py-1.5 rounded-lg text-[11px] font-bold border transition-all ${active
+                              ? 'bg-gradient-to-r from-pink-500 to-rose-600 text-white border-pink-500 cursor-pointer'
+                              : conflict
+                                ? 'bg-slate-100 dark:bg-zinc-900/40 text-slate-400 border-slate-200 dark:border-zinc-800 line-through cursor-not-allowed'
+                                : 'bg-pink-50/70 dark:bg-pink-950/20 text-pink-700 dark:text-pink-300 border-pink-200/80 dark:border-pink-900/50 hover:bg-pink-100 cursor-pointer'
+                              }`}
+                          >
+                            {preset.label}
+                          </button>
+                        );
+                      })}
+                    </div>
+
+                    {/* เวลาเริ่มต้น */}
+                    <div className="space-y-1">
+                      <div className="flex items-center justify-between gap-2">
+                        <label className="text-xs font-bold text-slate-600 dark:text-zinc-400 flex items-center gap-1">
+                          <Clock className="h-3.5 w-3.5 text-pink-500" /> เวลาเริ่มต้น
+                        </label>
+                        <span className="text-[11px] font-semibold text-pink-600 dark:text-pink-400">
+                          {item.start_time ? `${item.start_time} น. (${getThaiTimeHint(item.start_time)})` : 'เลื่อนแตะเวลา'}
+                        </span>
+                      </div>
+                      <TimePicker
+                        mode="start"
+                        bookedRanges={itemBookedRanges}
+                        value={item.start_time}
+                        onChange={(val) => {
+                          const newDates = [...multipleDates];
+                          const prevEnd = newDates[index].end_time;
+                          const resetEnd =
+                            prevEnd &&
+                            (val >= prevEnd || isRangeOverlapping(val, prevEnd, itemBookedRanges));
+                          newDates[index] = {
+                            ...newDates[index],
+                            start_time: val,
+                            end_time: resetEnd ? '' : prevEnd,
+                          };
                           setMultipleDates(newDates);
                         }}
-                        className="h-8 px-2.5 bg-rose-50 text-rose-600 dark:bg-rose-900/30 dark:text-rose-400 rounded-lg border border-rose-100 dark:border-rose-900/50 hover:bg-rose-100 dark:hover:bg-rose-900/50 transition font-bold text-xs flex items-center gap-1 cursor-pointer"
-                      >
-                        <Trash2 className="h-3.5 w-3.5" /> ลบวันนี้
-                      </button>
+                      />
+                    </div>
+
+                    {/* เวลาสิ้นสุด */}
+                    <div className="space-y-1">
+                      <div className="flex items-center justify-between gap-2">
+                        <label className="text-xs font-bold text-slate-600 dark:text-zinc-400 flex items-center gap-1">
+                          <Clock className="h-3.5 w-3.5 text-pink-500" /> เวลาสิ้นสุด
+                        </label>
+                        <span className="text-[11px] font-semibold text-pink-600 dark:text-pink-400">
+                          {item.end_time ? `${item.end_time} น. (${getThaiTimeHint(item.end_time)})` : 'เลื่อนแตะเวลา'}
+                        </span>
+                      </div>
+                      <TimePicker
+                        mode="end"
+                        minTime={item.start_time}
+                        bookedRanges={itemBookedRanges}
+                        value={item.end_time}
+                        onChange={(val) => {
+                          const newDates = [...multipleDates];
+                          newDates[index] = { ...newDates[index], end_time: val };
+                          setMultipleDates(newDates);
+                        }}
+                      />
+                    </div>
+
+                    {item.start_time && item.end_time && itemDuration && (
+                      <div className="rounded-xl border border-emerald-200 dark:border-emerald-800/60 bg-emerald-50/80 dark:bg-emerald-950/30 px-3 py-2 text-xs font-bold text-emerald-700 dark:text-emerald-300 flex items-center justify-between">
+                        <span> {item.start_time} – {item.end_time} น.</span>
+                        <span>รวม {itemDuration}</span>
+                      </div>
                     )}
                   </div>
-
-                  {/* วันที่ */}
-                  <ThaiDatePicker
-                    required={bookingMode === 'multiple'}
-                    min={new Date().toLocaleDateString('en-CA')}
-                    value={item.date}
-                    className="px-3 py-2.5 rounded-xl bg-white dark:bg-zinc-900"
-                    onChange={(val) => {
-                      const newDates = [...multipleDates];
-                      newDates[index].date = val;
-                      setMultipleDates(newDates);
-                    }}
-                  />
-
-                  {/* เวลาเริ่มต้น (บรรทัดแรก) */}
-                  <div className="space-y-1">
-                    <label className="text-xs font-bold text-slate-600 dark:text-zinc-400 flex items-center gap-1">
-                      <Clock className="h-3.5 w-3.5 text-pink-500" /> เวลาเริ่มต้น
-                    </label>
-                    <TimePicker
-                      value={item.start_time}
-                      onChange={(val) => {
-                        const newDates = [...multipleDates];
-                        newDates[index].start_time = val;
-                        setMultipleDates(newDates);
-                      }}
-                    />
-                  </div>
-
-                  {/* เวลาสิ้นสุด (คนละบรรทัด) */}
-                  <div className="space-y-1">
-                    <label className="text-xs font-bold text-slate-600 dark:text-zinc-400 flex items-center gap-1">
-                      <Clock className="h-3.5 w-3.5 text-pink-500" /> เวลาสิ้นสุด
-                    </label>
-                    <TimePicker
-                      value={item.end_time}
-                      onChange={(val) => {
-                        const newDates = [...multipleDates];
-                        newDates[index].end_time = val;
-                        setMultipleDates(newDates);
-                      }}
-                    />
-                  </div>
-                </div>
-              ))}
+                );
+              })}
               <div className="pt-2">
                 <button
                   type="button"

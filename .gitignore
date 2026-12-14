@@ -39,3 +39,6 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# project documents & flowcharts (separated from source code)
+/เอกสารโครงงาน/

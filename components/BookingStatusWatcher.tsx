@@ -74,9 +74,8 @@ function StatusPopup({ item, onDismiss }: { item: PopupItem; onDismiss: (key: st
               className="h-11 w-11 rounded-2xl object-cover shadow-sm bg-white p-0.5 border border-slate-100 dark:border-zinc-800"
             />
             <span
-              className={`absolute -bottom-1 -right-1 h-5 w-5 rounded-full flex items-center justify-center shadow ${
-                isApproved ? 'bg-emerald-500' : 'bg-rose-500'
-              }`}
+              className={`absolute -bottom-1 -right-1 h-5 w-5 rounded-full flex items-center justify-center shadow ${isApproved ? 'bg-emerald-500' : 'bg-rose-500'
+                }`}
             >
               {isApproved ? (
                 <CheckCircle2 className="h-3.5 w-3.5 text-white" />
@@ -110,11 +109,10 @@ function StatusPopup({ item, onDismiss }: { item: PopupItem; onDismiss: (key: st
 
             {/* Title (LINE Message Style) */}
             <p
-              className={`text-sm font-extrabold leading-tight mt-0.5 ${
-                isApproved
-                  ? 'text-emerald-600 dark:text-emerald-400'
-                  : 'text-rose-600 dark:text-rose-400'
-              }`}
+              className={`text-sm font-extrabold leading-tight mt-0.5 ${isApproved
+                ? 'text-emerald-600 dark:text-emerald-400'
+                : 'text-rose-600 dark:text-rose-400'
+                }`}
             >
               {isApproved ? '✅ การจองของคุณได้รับอนุมัติแล้ว!' : '❌ การจองของคุณถูกยกเลิก'}
             </p>
