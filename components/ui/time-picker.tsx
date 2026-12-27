@@ -304,7 +304,7 @@ export const TimePicker: React.FC<TimePickerProps> = ({
                   handleConfirmCustomTime();
                 }
               }}
-              className="w-16 h-9 px-2.5 text-center rounded-xl border border-slate-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-sm font-bold text-slate-900 dark:text-white placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-pink-500/40 focus:border-pink-500"
+              className="w-16 h-9 px-2.5 text-center rounded-xl border border-slate-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-base sm:text-sm font-bold text-slate-900 dark:text-white placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-pink-500/40 focus:border-pink-500"
             />
 
             <span className="font-extrabold text-slate-500">:</span>
@@ -327,7 +327,7 @@ export const TimePicker: React.FC<TimePickerProps> = ({
                   handleConfirmCustomTime();
                 }
               }}
-              className="w-16 h-9 px-2.5 text-center rounded-xl border border-slate-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-sm font-bold text-slate-900 dark:text-white placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-pink-500/40 focus:border-pink-500"
+              className="w-16 h-9 px-2.5 text-center rounded-xl border border-slate-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-base sm:text-sm font-bold text-slate-900 dark:text-white placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-pink-500/40 focus:border-pink-500"
             />
 
             <span className="text-xs font-bold text-slate-600 dark:text-zinc-400">น.</span>

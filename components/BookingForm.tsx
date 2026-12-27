@@ -6,7 +6,7 @@ import { CalendarDays, User, Clock, FileText, ArrowLeft, Loader2, Phone, Buildin
 import Link from 'next/link';
 import { useToast, ToastContainer } from '@/components/Toast';
 import { TimePicker, getThaiTimeHint, type BookedRange } from '@/components/ui/time-picker';
-import { ThaiDatePicker } from '@/components/ui/thai-date-picker';
+import { ThaiDatePicker, getLocalTodayISO } from '@/components/ui/thai-date-picker';
 
 const MEETING_ROOMS = [
   'ห้องประชุมปลายน้ำ',
@@ -93,6 +93,22 @@ export default function BookingForm() {
     },
     [existingBookings]
   );
+
+  const bookedDatesForSelectedRoom = React.useMemo(() => {
+    if (!formData.room_name) return [];
+    return Array.from(
+      new Set(
+        existingBookings
+          .filter(
+            (b) =>
+              b.room_name === formData.room_name &&
+              b.status !== 'ยกเลิก' &&
+              b.status !== 'cancelled'
+          )
+          .map((b) => b.booking_date)
+      )
+    );
+  }, [existingBookings, formData.room_name]);
 
   const isRangeOverlapping = (start: string, end: string, ranges: BookedRange[]) =>
     ranges.some((b) => start < b.end && end > b.start);
@@ -370,7 +386,7 @@ export default function BookingForm() {
                 value={formData.activity_name}
                 onChange={handleChange}
                 placeholder="เช่น ประชุมสรุปโปรเจกต์ประจำสัปดาห์"
-                className="w-full px-4 py-3 pl-11 rounded-2xl border border-slate-200 dark:border-zinc-800 bg-white/40 dark:bg-zinc-900/30 text-slate-900 dark:text-white placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-pink-500/40 focus:border-pink-500 transition-all text-sm"
+                className="w-full px-4 py-3 pl-11 rounded-2xl border border-slate-200 dark:border-zinc-800 bg-white/40 dark:bg-zinc-900/30 text-slate-900 dark:text-white placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-pink-500/40 focus:border-pink-500 transition-all text-base sm:text-sm"
               />
               <FileText className="absolute left-4 top-3.5 h-4.5 w-4.5 text-slate-400 dark:text-zinc-500" />
             </div>
@@ -390,7 +406,7 @@ export default function BookingForm() {
                 value={formData.booked_by}
                 onChange={handleChange}
                 placeholder="เช่น สมชาย ใจดี"
-                className="w-full px-4 py-3 pl-11 rounded-2xl border border-slate-200 dark:border-zinc-800 bg-white/40 dark:bg-zinc-900/30 text-slate-900 dark:text-white placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-pink-500/40 focus:border-pink-500 transition-all text-sm"
+                className="w-full px-4 py-3 pl-11 rounded-2xl border border-slate-200 dark:border-zinc-800 bg-white/40 dark:bg-zinc-900/30 text-slate-900 dark:text-white placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-pink-500/40 focus:border-pink-500 transition-all text-base sm:text-sm"
               />
               <User className="absolute left-4 top-3.5 h-4.5 w-4.5 text-slate-400 dark:text-zinc-500" />
             </div>
@@ -412,7 +428,7 @@ export default function BookingForm() {
                 value={formData.department}
                 onChange={handleChange}
                 placeholder="เช่น กลุ่มสาระฯ วิทยาศาสตร์และเทคโนโลยี, งานวิชาการ"
-                className="w-full px-4 py-3 pl-11 rounded-2xl border border-slate-200 dark:border-zinc-800 bg-white/40 dark:bg-zinc-900/30 text-slate-900 dark:text-white placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-pink-500/40 focus:border-pink-500 transition-all text-sm"
+                className="w-full px-4 py-3 pl-11 rounded-2xl border border-slate-200 dark:border-zinc-800 bg-white/40 dark:bg-zinc-900/30 text-slate-900 dark:text-white placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-pink-500/40 focus:border-pink-500 transition-all text-base sm:text-sm"
               />
               <Building2 className="absolute left-4 top-3.5 h-4.5 w-4.5 text-slate-400 dark:text-zinc-500" />
             </div>
@@ -432,7 +448,7 @@ export default function BookingForm() {
                 value={formData.contact_info}
                 onChange={handleChange}
                 placeholder="เช่น 089-xxxxxxx"
-                className="w-full px-4 py-3 pl-11 rounded-2xl border border-slate-200 dark:border-zinc-800 bg-white/40 dark:bg-zinc-900/30 text-slate-900 dark:text-white placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-pink-500/40 focus:border-pink-500 transition-all text-sm"
+                className="w-full px-4 py-3 pl-11 rounded-2xl border border-slate-200 dark:border-zinc-800 bg-white/40 dark:bg-zinc-900/30 text-slate-900 dark:text-white placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-pink-500/40 focus:border-pink-500 transition-all text-base sm:text-sm"
               />
               <Phone className="absolute left-4 top-3.5 h-4.5 w-4.5 text-slate-400 dark:text-zinc-500" />
             </div>
@@ -450,7 +466,7 @@ export default function BookingForm() {
                 required
                 value={formData.room_name}
                 onChange={handleChange}
-                className="w-full px-4 py-3 rounded-2xl border border-slate-200 dark:border-zinc-800 bg-white/40 dark:bg-zinc-900/30 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-pink-500/40 focus:border-pink-500 transition-all text-sm appearance-none cursor-pointer"
+                className="w-full px-4 py-3 rounded-2xl border border-slate-200 dark:border-zinc-800 bg-white/40 dark:bg-zinc-900/30 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-pink-500/40 focus:border-pink-500 transition-all text-base sm:text-sm appearance-none cursor-pointer"
               >
                 <option value="" disabled className="dark:bg-zinc-900">-- กรุณาเลือกห้องประชุม --</option>
                 {MEETING_ROOMS.map((room, idx) => (
@@ -505,7 +521,8 @@ export default function BookingForm() {
                   id="booking_date"
                   name="booking_date"
                   required={bookingMode === 'single'}
-                  min={new Date().toLocaleDateString('en-CA')}
+                  min={getLocalTodayISO()}
+                  bookedDates={bookedDatesForSelectedRoom}
                   value={formData.booking_date}
                   onChange={(val) => setFormData((prev) => ({ ...prev, booking_date: val }))}
                 />
@@ -669,7 +686,8 @@ export default function BookingForm() {
                     {/* วันที่ */}
                     <ThaiDatePicker
                       required={bookingMode === 'multiple'}
-                      min={new Date().toLocaleDateString('en-CA')}
+                      min={getLocalTodayISO()}
+                      bookedDates={bookedDatesForSelectedRoom}
                       value={item.date}
                       className="px-3 py-2.5 rounded-xl bg-white dark:bg-zinc-900"
                       onChange={(val) => {
@@ -807,7 +825,7 @@ export default function BookingForm() {
               value={formData.details}
               onChange={handleChange}
               placeholder="ระบุสิ่งที่ต้องการเตรียมเพิ่มเติม เช่น โทรทัศน์โปรเจคเตอร์, อาหารว่าง หรือรูปแบบการจัดห้อง"
-              className="w-full px-4 py-3 rounded-2xl border border-slate-200 dark:border-zinc-800 bg-white/40 dark:bg-zinc-900/30 text-slate-900 dark:text-white placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-pink-500/40 focus:border-pink-500 transition-all text-sm resize-y"
+              className="w-full px-4 py-3 rounded-2xl border border-slate-200 dark:border-zinc-800 bg-white/40 dark:bg-zinc-900/30 text-slate-900 dark:text-white placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-pink-500/40 focus:border-pink-500 transition-all text-base sm:text-sm resize-y"
             />
           </div>
 
